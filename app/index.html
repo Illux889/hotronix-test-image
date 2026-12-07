@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hotronix API tester</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --fg:#1d2330; --muted:#667085; --border:#dde1e7; --primary:#1f5fd1; --ok:#11804a; --bad:#c2261d; --warn:#a15c00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:14px 24px; background:#16213a; color:#fff; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  header .pill { font-size:12px; padding:3px 10px; border-radius:99px; background:#ffffff1f; }
+  header .pill.ok { background:#1d7a4a; } header .pill.bad { background:#a3261f; }
+  main { max-width:1280px; margin:0 auto; padding:20px 24px 60px; display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  section { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; min-width:0; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size:15px; margin:0 0 4px; }
+  .hint { color:var(--muted); font-size:12.5px; margin:0 0 12px; }
+  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:10px; }
+  label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  label.inline { flex-direction:row; align-items:center; gap:6px; color:var(--fg); font-size:13px; }
+  input, select, textarea { font:inherit; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--fg); }
+  input[type=number] { width:96px; }
+  input.url { width:100%; font-family:ui-monospace, Consolas, monospace; font-size:12.5px; }
+  textarea { width:100%; font-family:ui-monospace, Consolas, monospace; font-size:12.5px; min-height:200px; resize:vertical; }
+  button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer; }
+  button.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  button.danger { background:#b3401a; color:#fff; border-color:#b3401a; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); }
+  tr.sel td { background:#e8f0fd; }
+  tbody tr { cursor:pointer; }
+  .preview { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px; border:1px solid var(--border); border-radius:6px; min-height:120px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .preview canvas { max-width:100%; max-height:380px; display:block; }
+  .meta { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  .warn { background:#fff6e5; border:1px solid #f0d49b; color:var(--warn); border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:10px; }
+  .fields { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:8px 12px; margin-bottom:10px; }
+  .fields .f { display:flex; flex-direction:column; gap:3px; }
+  .fields .f span { font-size:12px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+  .fields .f input[type=number] { width:100%; }
+  .calib td input { width:80px; }
+  #log { font-family:ui-monospace, Consolas, monospace; font-size:12px; max-height:420px; overflow:auto; }
+  .entry { border-bottom:1px solid var(--border); padding:8px 0; }
+  .entry .head { font-weight:600; }
+  .entry .head .s2 { color:var(--ok); } .entry .head .s4, .entry .head .s5, .entry .head .s0 { color:var(--bad); }
+  .entry pre { margin:4px 0 0; white-space:pre-wrap; word-break:break-all; background:#f7f8fa; padding:6px 8px; border-radius:4px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hotronix API tester</h1>
+  <span id="keyPill" class="pill">API key: …</span>
+  <span class="pill">iq.hotronix.com/api/v2 via local proxy</span>
+</header>
+
+<main>
+  <!-- 1. Machines -->
+  <section>
+    <h2>1. Machine</h2>
+    <p class="hint">GET /machines. Click a row to select it.</p>
+    <div class="row">
+      <button id="loadMachines" class="primary">Load machines</button>
+      <label>machineId <input id="machineId" type="number" min="0" step="1"></label>
+    </div>
+    <table id="machines"><thead><tr><th>id</th><th>name</th><th>type</th><th>serial</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <!-- 2. Image -->
+  <section>
+    <h2>2. Image</h2>
+    <p class="hint">Pick a PDF, PNG, JPG or BMP. PDFs are rendered in the browser, then encoded to the chosen format.</p>
+    <div class="row">
+      <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,application/pdf,image/*">
+    </div>
+    <div class="row">
+      <label>PDF page <input id="page" type="number" min="1" value="1"></label>
+      <label title="PDF: render resolution. PNG/JPG/BMP: defines the real size in mm">DPI <input id="dpi" type="number" min="36" max="600" value="150"></label>
+      <label>Max width px <input id="maxW" type="number" min="0" value="800" placeholder="none" title="2362×2953 px fails with a 500; 800×1000 works"></label>
+      <label>Format
+        <select id="fmt"><option value="bmp">BMP (24-bit)</option><option value="png">PNG</option><option value="jpg">JPG</option></select>
+      </label>
+      <label>JPG quality <input id="quality" type="number" min="0.1" max="1" step="0.05" value="0.92"></label>
+      <label>Background <input id="bg" type="color" value="#ffffff"></label>
+    </div>
+    <div id="fmtWarn" class="warn" hidden>BMP works (tested at 800×1000). Keep images small: the full 2362×2953 px version fails with a 500.</div>
+    <div class="preview"><canvas id="canvas" width="1" height="1"></canvas></div>
+    <div id="imgMeta" class="meta">No image yet.</div>
+    <div class="row" style="margin-top:10px">
+      <button id="download" disabled>Download</button>
+      <button id="upload" class="primary" disabled>Host it → fill fileUrl</button>
+    </div>
+  </section>
+
+  <!-- 3. File URL -->
+  <section class="wide">
+    <h2>3. fileUrl</h2>
+    <p class="hint">Hotronix downloads the image from this URL, so it must open without a login. "Host it" in step 2 publishes the image to the public GitHub test repo and fills this in. You can also paste any public image URL.
+      (Fallback: a public base URL in front of the local file port <span id="filesPort">8788</span>.)</p>
+    <div class="row" style="align-items:center">
+      <label style="flex:1">Public base URL (ngrok or your own host)
+        <input id="publicBase" class="url" placeholder="https://xxxx.ngrok-free.app">
+      </label>
+      <button id="detectBase">Re-detect</button>
+    </div>
+    <div class="row">
+      <label style="flex:1">fileUrl sent to the API
+        <input id="fileUrl" class="url" placeholder="https://…/image.png">
+      </label>
+      <button id="testUrl">Open URL</button>
+    </div>
+    <div id="hosted" class="meta"></div>
+  </section>
+
+  <!-- 4. Send to projector -->
+  <section>
+    <h2>4. Send file to projector</h2>
+    <p class="hint">POST /machines/{machineId}/run_command, commandType <code>show_projector</code>. Tick a field to include it. x / y / width / height are in <b>millimetres</b> (verified on the press); x 0, y 0 is the top-left corner.</p>
+    <div class="row">
+      <label class="inline"><input id="autoSize" type="checkbox" checked> Use the file's real size (x 0, y 0, width/height from the file)</label>
+    </div>
+    <div id="realSize" class="meta" style="margin:-4px 0 10px"></div>
+    <div class="row">
+      <label>projectorNumber
+        <select id="projNo"><option value="0">0 — Left station</option><option value="1">1 — Right station</option></select>
+      </label>
+      <label>Body shape
+        <select id="shape"><option value="nested">foreground: {…} (docs example)</option><option value="flat">flat (docs table)</option></select>
+      </label>
+      <label class="inline"><input id="projNoString" type="checkbox" checked> projectorNumber as string</label>
+    </div>
+    <div class="fields" id="showFields"></div>
+    <label>Request body (editable — this is exactly what gets sent)
+      <textarea id="showBody" spellcheck="false"></textarea>
+    </label>
+    <div class="row" style="margin-top:10px">
+      <button id="regenShow">Rebuild from form</button>
+      <button id="sendShow" class="danger">Send to machine</button>
+    </div>
+  </section>
+
+  <!-- 5. Calibrate -->
+  <section>
+    <h2>5. Calibrate projector</h2>
+    <p class="hint">commandType <code>calibrate_projector</code>. All fields required per projector. Defaults: scale 1, rotate/translate 0.</p>
+    <table class="calib">
+      <thead><tr><th>incl.</th><th>proj.</th><th>scaleX</th><th>scaleY</th><th>rotate</th><th>translateX</th><th>translateY</th></tr></thead>
+      <tbody id="calibRows"></tbody>
+    </table>
+    <label style="margin-top:10px">Request body (editable)
+      <textarea id="calibBody" spellcheck="false"></textarea>
+    </label>
+    <div class="row" style="margin-top:10px">
+      <button id="regenCalib">Rebuild from form</button>
+      <button id="resetCalib">Reset to defaults</button>
+      <button id="sendCalib" class="danger">Send calibration</button>
+    </div>
+  </section>
+
+  <!-- 6. Log -->
+  <section class="wide">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>Request log</h2>
+      <button id="clearLog">Clear</button>
+    </div>
+    <div id="log"><p class="hint">Requests and responses appear here.</p></div>
+  </section>
+</main>
+
+<script type="module">
+import * as pdfjs from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem('hx:' + k)) ?? d; } catch { return d; } },
+  set: (k, v) => localStorage.setItem('hx:' + k, JSON.stringify(v)),
+};
+
+// ---------- log ----------
+function log(title, status, reqBody, resBody, ms) {
+  const box = $('log');
+  if (box.querySelector('.hint')) box.innerHTML = '';
+  const e = document.createElement('div');
+  e.className = 'entry';
+  const cls = 's' + String(status)[0];
+  const time = new Date().toLocaleTimeString();
+  e.innerHTML = `<div class="head">${time} · ${title} · <span class="${cls}">${status}</span>${ms ? ` · ${ms} ms` : ''}</div>`;
+  if (reqBody) { const d = document.createElement('details'); d.innerHTML = '<summary>request</summary><pre></pre>'; d.querySelector('pre').textContent = reqBody; e.append(d); }
+  const pre = document.createElement('pre'); pre.textContent = resBody; e.append(pre);
+  box.prepend(e);
+}
+$('clearLog').onclick = () => { $('log').innerHTML = '<p class="hint">Requests and responses appear here.</p>'; };
+
+async function api(method, path, body) {
+  const bodyText = body === undefined ? undefined : body;
+  let status = 0, text = '', ms = '';
+  try {
+    const r = await fetch('/api/' + path, { method, body: bodyText, headers: bodyText ? { 'Content-Type': 'application/json' } : {} });
+    status = r.status; ms = r.headers.get('X-Upstream-Ms') ?? '';
+    text = await r.text();
+  } catch (err) { text = String(err); }
+  let pretty = text;
+  try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+  log(`${method} /${path}`, status, bodyText, pretty, ms);
+  try { return { status, data: JSON.parse(text) }; } catch { return { status, data: text }; }
+}
+
+// ---------- status ----------
+async function loadStatus() {
+  const s = await (await fetch('/local/status')).json();
+  const pill = $('keyPill');
+  pill.textContent = s.keyConfigured ? 'API key: loaded' : 'API key: file empty';
+  pill.className = 'pill ' + (s.keyConfigured ? 'ok' : 'bad');
+  pill.title = s.keyFile;
+  $('filesPort').textContent = s.filesPort;
+  if (s.publicBase) { $('publicBase').value = s.publicBase; store.set('publicBase', s.publicBase); }
+  return s;
+}
+$('publicBase').value = store.get('publicBase', '');
+$('publicBase').oninput = () => { store.set('publicBase', $('publicBase').value.trim()); refreshHostedUrl(); };
+$('detectBase').onclick = async () => { await loadStatus(); refreshHostedUrl(); };
+
+// ---------- machines ----------
+$('machineId').value = store.get('machineId', '');
+$('machineId').oninput = () => { store.set('machineId', $('machineId').value); markSelected(); };
+function markSelected() {
+  for (const tr of $('machines').tBodies[0].rows) tr.classList.toggle('sel', tr.dataset.id === $('machineId').value);
+}
+$('loadMachines').onclick = async () => {
+  const { status, data } = await api('GET', 'machines');
+  const tb = $('machines').tBodies[0];
+  tb.innerHTML = '';
+  if (status !== 200 || !Array.isArray(data)) return;
+  for (const m of data) {
+    const tr = tb.insertRow();
+    tr.dataset.id = m.id;
+    for (const v of [m.id, m.name, m.machine_type, m.serial_number]) tr.insertCell().textContent = v ?? '';
+    tr.onclick = () => { $('machineId').value = m.id; store.set('machineId', String(m.id)); markSelected(); };
+  }
+  // Replace an empty or unknown id (e.g. a serial number typed by mistake) with the first machine.
+  if (data.length && !data.some((m) => String(m.id) === $('machineId').value)) { $('machineId').value = data[0].id; store.set('machineId', String(data[0].id)); }
+  markSelected();
+};
+
+// ---------- image ----------
+let source = null;     // { kind:'pdf', doc } | { kind:'img', bitmap, name }
+let output = null;     // { blob, ext, mime, w, h }
+let hosted = null;     // { path }
+
+function encodeBmp(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const px = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const rowSize = Math.ceil((w * 3) / 4) * 4;
+  const size = 54 + rowSize * h;
+  const buf = new ArrayBuffer(size), v = new DataView(buf), u8 = new Uint8Array(buf);
+  v.setUint8(0, 0x42); v.setUint8(1, 0x4d);
+  v.setUint32(2, size, true); v.setUint32(10, 54, true);
+  v.setUint32(14, 40, true); v.setInt32(18, w, true); v.setInt32(22, h, true);
+  v.setUint16(26, 1, true); v.setUint16(28, 24, true);
+  v.setUint32(34, rowSize * h, true); v.setInt32(38, 2835, true); v.setInt32(42, 2835, true);
+  for (let y = 0; y < h; y++) {
+    const src = (h - 1 - y) * w * 4, dst = 54 + y * rowSize;   // bottom-up rows
+    for (let x = 0; x < w; x++) {
+      u8[dst + x * 3] = px[src + x * 4 + 2];
+      u8[dst + x * 3 + 1] = px[src + x * 4 + 1];
+      u8[dst + x * 3 + 2] = px[src + x * 4];
+    }
+  }
+  return new Blob([buf], { type: 'image/bmp' });
+}
+
+// pdf.js refuses two renders on one canvas at once, so renders run one after another.
+let renderQueue = Promise.resolve();
+function render() {
+  renderQueue = renderQueue.then(renderNow).catch((err) => { $('imgMeta').textContent = 'Could not render: ' + err; });
+  return renderQueue;
+}
+async function renderNow() {
+  if (!source) return;
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, draw;
+  let realMm;
+  if (source.kind === 'pdf') {
+    const pageNo = Math.min(Math.max(1, +$('page').value || 1), source.doc.numPages);
+    $('page').max = source.doc.numPages;
+    const page = await source.doc.getPage(pageNo);
+    const pt = page.getViewport({ scale: 1 });   // PDF points, 1 pt = 1/72 inch
+    realMm = { w: (pt.width * 25.4) / 72, h: (pt.height * 25.4) / 72 };
+    const vp = page.getViewport({ scale: (+$('dpi').value || 150) / 72 });
+    w = Math.round(vp.width); h = Math.round(vp.height);
+    draw = async (c, s) => {
+      const v2 = page.getViewport({ scale: ((+$('dpi').value || 150) / 72) * s });
+      await page.render({ canvasContext: c, viewport: v2, background: 'rgba(0,0,0,0)' }).promise;
+    };
+  } else {
+    w = source.bitmap.width; h = source.bitmap.height;
+    const dpi = +$('dpi').value || 150;   // images carry no reliable size: the DPI field defines it
+    realMm = { w: (w / dpi) * 25.4, h: (h / dpi) * 25.4 };
+    draw = async (c, s) => c.drawImage(source.bitmap, 0, 0, w * s, h * s);
+  }
+  applyRealSize(realMm, source.kind);
+  const maxW = +$('maxW').value || 0;
+  const s = maxW && w > maxW ? maxW / w : 1;
+  canvas.width = Math.round(w * s); canvas.height = Math.round(h * s);
+  ctx.fillStyle = $('bg').value;   // BMP/JPG have no alpha; PNG keeps this bg too for a predictable projection
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await draw(ctx, s);
+
+  const fmt = $('fmt').value;
+  let blob;
+  if (fmt === 'bmp') blob = encodeBmp(canvas);
+  else blob = await new Promise((r) => canvas.toBlob(r, fmt === 'png' ? 'image/png' : 'image/jpeg', +$('quality').value || 0.92));
+  output = { blob, ext: fmt, w: canvas.width, h: canvas.height };
+  hosted = null; refreshHostedUrl();
+  const pages = source.kind === 'pdf' ? ` · page ${$('page').value}/${source.doc.numPages}` : '';
+  $('imgMeta').textContent = `${output.w} × ${output.h} px · ${fmt.toUpperCase()} · ${(blob.size / 1024).toFixed(0)} KB${pages}`;
+  $('download').disabled = $('upload').disabled = false;
+  $('fmtWarn').hidden = fmt !== 'bmp';
+}
+
+let lastRealMm = null, lastKind = null;
+function applyRealSize(mm, kind) {
+  lastRealMm = mm; lastKind = kind;
+  const fmt = (v) => v.toFixed(1).replace(/\.0$/, '');
+  const how = kind === 'pdf' ? 'PDF page size' : `image pixels at ${+$('dpi').value || 150} DPI`;
+  $('realSize').textContent = `Real size: ${fmt(mm.w)} × ${fmt(mm.h)} mm (${how}). The API takes whole millimetres, so it is sent as ${Math.round(mm.w)} × ${Math.round(mm.h)}.`;
+  if (!$('autoSize').checked) return;
+  for (const [k, v] of [['x', 0], ['y', 0], ['width', Math.round(mm.w)], ['height', Math.round(mm.h)]]) {
+    $('on_' + k).checked = true; $('v_' + k).value = v;
+  }
+  buildShow();
+}
+$('autoSize').onchange = () => lastRealMm && applyRealSize(lastRealMm, lastKind);
+
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      const doc = await pdfjs.getDocument({ data: await f.arrayBuffer() }).promise;
+      source = { kind: 'pdf', doc, name: f.name };
+    } else {
+      source = { kind: 'img', bitmap: await createImageBitmap(f), name: f.name };
+    }
+    await render();
+  } catch (err) {
+    $('imgMeta').textContent = 'Could not read file: ' + err;
+  }
+};
+for (const id of ['page', 'dpi', 'maxW', 'fmt', 'quality', 'bg']) $(id).onchange = render;
+$('fmt').value = store.get('fmt', 'bmp');
+$('fmt').addEventListener('change', () => store.set('fmt', $('fmt').value));
+$('fmtWarn').hidden = $('fmt').value !== 'bmp';
+
+const baseName = () => (source?.name ?? 'image').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-');
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(output.blob);
+  a.download = `${baseName()}.${output.ext}`;
+  a.click();
+};
+$('upload').onclick = async () => {
+  const mime = { bmp: 'image/bmp', png: 'image/png', jpg: 'image/jpeg' }[output.ext];
+  const r = await fetch('/local/upload?name=' + encodeURIComponent(baseName()), { method: 'POST', headers: { 'Content-Type': mime }, body: output.blob });
+  const data = await r.json();
+  if (!r.ok) { $('hosted').textContent = 'Upload failed: ' + data.error; return; }
+  hosted = data;
+  await loadStatus();
+  refreshHostedUrl(true);
+};
+function refreshHostedUrl(setField = false) {
+  if (!hosted) { $('hosted').textContent = ''; return; }
+  if (hosted.publicUrl) {
+    $('hosted').textContent = `Published to GitHub repo ${hosted.repo}: ${hosted.name} (${(hosted.bytes / 1024).toFixed(0)} KB). Delete the repo when testing is done.`;
+    if (setField) { $('fileUrl').value = hosted.publicUrl; store.set('fileUrl', hosted.publicUrl); buildShow(); }
+    return;
+  }
+  const base = $('publicBase').value.trim().replace(/\/$/, '');
+  const local = `http://localhost:${$('filesPort').textContent}${hosted.path}`;
+  $('hosted').innerHTML = '';
+  if (hosted.publishError) $('hosted').append(`⚠ ${hosted.publishError}. `);
+  $('hosted').append(`Hosted: ${hosted.name} (${(hosted.bytes / 1024).toFixed(0)} KB) — local copy `);
+  const a = document.createElement('a'); a.href = local; a.target = '_blank'; a.textContent = local; $('hosted').append(a);
+  if (!base) $('hosted').append(' · ⚠ no public base URL yet — start ngrok on the file port or paste a URL.');
+  if (setField || base) { $('fileUrl').value = base ? base + hosted.path : ''; store.set('fileUrl', $('fileUrl').value); buildShow(); }
+}
+$('fileUrl').value = store.get('fileUrl', '');
+$('fileUrl').oninput = () => { store.set('fileUrl', $('fileUrl').value.trim()); buildShow(); };
+$('testUrl').onclick = () => $('fileUrl').value && window.open($('fileUrl').value, '_blank');
+
+// ---------- show_projector ----------
+const SHOW_FIELDS = [
+  { k: 'x', def: 0, step: 1 }, { k: 'y', def: 0, step: 1 }, { k: 'rotation', def: 0, step: 0.1 },
+  { k: 'width', def: 100, step: 1 }, { k: 'height', def: 150, step: 1 },
+];
+const showState = store.get('show', {});
+for (const f of SHOW_FIELDS) {
+  const st = showState[f.k] ?? { on: false, v: f.def };
+  const d = document.createElement('div'); d.className = 'f';
+  d.innerHTML = `<span><input type="checkbox" id="on_${f.k}"> ${f.k}</span><input type="number" id="v_${f.k}" step="${f.step}">`;
+  $('showFields').append(d);
+  $('on_' + f.k).checked = st.on; $('v_' + f.k).value = st.v;
+  $('on_' + f.k).onchange = $('v_' + f.k).oninput = () => {
+    if (document.activeElement === $('v_' + f.k)) $('on_' + f.k).checked = true;
+    buildShow();
+  };
+}
+$('projNo').value = store.get('projNo', '0');
+$('shape').value = store.get('shape', 'nested');
+for (const id of ['projNo', 'shape', 'projNoString']) $(id).onchange = buildShow;
+
+function buildShow() {
+  const st = {};
+  const fg = { fileUrl: $('fileUrl').value.trim() };
+  for (const f of SHOW_FIELDS) {
+    const on = $('on_' + f.k).checked, v = Number($('v_' + f.k).value);
+    st[f.k] = { on, v };
+    if (on) fg[f.k] = f.k === 'rotation' ? v : Math.round(v);
+  }
+  store.set('show', st); store.set('projNo', $('projNo').value); store.set('shape', $('shape').value);
+  const pn = $('projNoString').checked ? $('projNo').value : Number($('projNo').value);
+  const body = $('shape').value === 'nested'
+    ? { commandType: 'show_projector', projectorNumber: pn, foreground: fg }
+    : { commandType: 'show_projector', projectorNumber: pn, ...fg };
+  $('showBody').value = JSON.stringify(body, null, 2);
+}
+$('regenShow').onclick = buildShow;
+
+async function send(bodyEl, label) {
+  const id = $('machineId').value.trim();
+  if (!/^\d+$/.test(id)) { alert('Pick a machine first (machineId).'); return; }
+  let body;
+  try { body = JSON.stringify(JSON.parse(bodyEl.value)); } catch (e) { alert('Body is not valid JSON: ' + e.message); return; }
+  if (!confirm(`${label} on machine ${id}?\n\n${bodyEl.value}`)) return;
+  await api('POST', `machines/${id}/run_command`, body);
+}
+$('sendShow').onclick = () => {
+  try { if (!JSON.parse($('showBody').value).foreground?.fileUrl && !JSON.parse($('showBody').value).fileUrl) { alert('fileUrl is empty.'); return; } } catch {}
+  send($('showBody'), 'Send image to projector');
+};
+
+// ---------- calibrate ----------
+const CAL_KEYS = ['scaleX', 'scaleY', 'rotate', 'translateX', 'translateY'];
+const CAL_DEF = { scaleX: 1, scaleY: 1, rotate: 0, translateX: 0, translateY: 0 };
+function calibRows(state) {
+  const tb = $('calibRows'); tb.innerHTML = '';
+  for (const n of [0, 1]) {
+    const st = state[n] ?? { on: true, ...CAL_DEF };
+    const tr = tb.insertRow();
+    tr.insertCell().innerHTML = `<input type="checkbox" id="c_on_${n}" ${st.on ? 'checked' : ''}>`;
+    tr.insertCell().textContent = n === 0 ? '0 (L)' : '1 (R)';
+    for (const k of CAL_KEYS) tr.insertCell().innerHTML = `<input type="number" step="0.01" id="c_${k}_${n}" value="${st[k]}">`;
+  }
+  tb.querySelectorAll('input').forEach((i) => (i.oninput = i.onchange = buildCalib));
+}
+function buildCalib() {
+  const state = {}, calibration = [];
+  for (const n of [0, 1]) {
+    const row = { on: $('c_on_' + n).checked };
+    for (const k of CAL_KEYS) row[k] = Number($(`c_${k}_${n}`).value);
+    state[n] = row;
+    if (row.on) calibration.push({ projectorNumber: n, ...Object.fromEntries(CAL_KEYS.map((k) => [k, row[k]])) });
+  }
+  store.set('calib', state);
+  $('calibBody').value = JSON.stringify({ commandType: 'calibrate_projector', calibration }, null, 2);
+}
+calibRows(store.get('calib', {}));
+$('regenCalib').onclick = buildCalib;
+$('resetCalib').onclick = () => { calibRows({}); buildCalib(); };
+$('sendCalib').onclick = () => send($('calibBody'), 'Send calibration');
+
+buildShow(); buildCalib(); markSelected();
+loadStatus();
+</script>
+</body>
+</html>
