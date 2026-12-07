@@ -57,6 +57,9 @@ foreach ($f in 'index.html', 'server.mjs', 'start.cmd', 'README.md') {
   Invoke-WebRequest "$Base/$f" -OutFile (Join-Path $Target $f) -UseBasicParsing
   Write-Host "  $f"
 }
+# GitHub serves LF line endings; cmd.exe wants CRLF.
+$cmdPath = Join-Path $Target 'start.cmd'
+[IO.File]::WriteAllText($cmdPath, (([IO.File]::ReadAllText($cmdPath)) -replace "`r?`n", "`r`n"))
 
 # 3. API key
 Step 'API key'
